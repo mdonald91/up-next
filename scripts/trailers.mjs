@@ -18,7 +18,7 @@ const CHANNELS = [
   ['UCor9rW6PgxSQ9vUPWQdnaYQ', 'Searchlight'],
   ['UCQJWtTnAHhEG5w4uN0udnUQ', 'Prime Video'],
   ['UC1Myj674wRVXB9I4c6Hm5zA', 'Apple TV'],
-  ['UCi8e0iOVk1fEOogdfu4YgfA', 'Movieclips Trailers'], // Fandango's official trailer channel
+  ['UCi8e0iOVk1fEOogdfu4YgfA', 'Rotten Tomatoes Trailers'], // Fandango-owned; re-posts official trailers
 ];
 
 const KEEP_DAYS = 120;
