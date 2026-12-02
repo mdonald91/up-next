@@ -10,6 +10,7 @@ It runs in the browser and can be installed to your phone's home screen. It has 
 - **Up Next**: the next unwatched episode for every show you're watching, with one-tap ticking
 - **Episode checklist**: tick episodes or whole seasons. If you skip ahead, it asks whether to mark the earlier episodes too
 - **Discover**: browse what's popular this week, new series premiering soon or just premiered, returning seasons, and what's on today. Filter by region (US, Australia, UK, Canada, Japan, Korea, China), language (English, Japanese, Korean, Chinese) and type, including Anime. Streaming services are always included
+- **Trailers**: new trailers from official studio YouTube channels only (no fan-made or AI fakes), refreshed every 3 hours by a GitHub Action
 - **Upcoming**: a calendar of new episodes, shown in your local time, with premieres flagged
 - **My Shows**: a poster grid you can filter by Watching, Up to date, Plan to watch, Completed and Stopped
 - **Actor pages**: tap anyone in a show's cast to see their upcoming, current and past series

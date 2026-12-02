@@ -1,0 +1,28 @@
+name: Update trailers
+on:
+  schedule:
+    - cron: '17 */3 * * *'   # every 3 hours
+  workflow_dispatch:
+  push:
+    paths: ['scripts/trailers.mjs']
+permissions:
+  contents: write
+concurrency: trailers
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/trailers.mjs
+      - name: Save if changed
+        run: |
+          # ignore the timestamp-only change
+          if git diff --quiet -I '"updated"' -- trailers.json && git ls-files --error-unmatch trailers.json >/dev/null 2>&1; then echo "No new trailers"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trailers.json
+          git commit -m "Update trailers"
+          git pull --rebase
+          git push

@@ -47,11 +47,11 @@ h2, h3 { margin: 0; }
 .tabs {
   position: fixed; inset: auto 0 0; z-index: 10;
   height: var(--nav); padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   background: rgba(13, 16, 22, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid rgba(255, 255, 255, .06);
 }
-.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 10.5px; white-space: nowrap; font-weight: 600; }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 10px; white-space: nowrap; font-weight: 600; }
 .tabs a.on { color: var(--accent); }
 .tabs a.on svg { fill: currentColor; fill-opacity: .18; }
 
@@ -323,6 +323,24 @@ a.row { color: inherit; }
   .hero-poster { width: 150px; height: 220px; }
   .hero-info h2 { font-size: 30px; }
 }
+
+/* ---------- Trailers ---------- */
+.trailer-note { margin: 0 0 10px; }
+.trailer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 14px; }
+.trailer { text-align: left; display: block; width: 100%; }
+.trailer-img { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--bg3); }
+.trailer-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.play-ic { position: absolute; inset: 0; display: grid; place-items: center; }
+.play-ic svg { width: 46px; height: 46px; padding: 11px 9px 11px 13px; border-radius: 50%; background: rgba(0,0,0,.6); fill: #fff; stroke: none; }
+.trailer:hover .play-ic svg { background: var(--accent); fill: var(--accent-ink); }
+.new-t { position: absolute; top: 8px; left: 8px; margin: 0; }
+.trailer-title { font-size: 14px; font-weight: 650; margin-top: 7px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.player { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.player-card { position: relative; width: 100%; max-width: 960px; background: var(--bg2); border-radius: 16px; overflow: hidden; animation: fade .2s; }
+.player-frame { aspect-ratio: 16 / 9; background: #000; }
+.player-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.player-info { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.player-info .btn-row { flex-wrap: wrap; }
 
 /* ---------- sideways row arrows (mouse) ---------- */
 .crow { position: relative; }

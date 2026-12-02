@@ -263,7 +263,7 @@ function sheet(title, buttons) {
 // ---------- routing ----------
 let current = { name: 'next', arg: null };
 let token = 0;
-const TITLES = { next: 'Up Next', upcoming: 'Upcoming', discover: 'Discover', shows: 'My Shows', stats: 'Stats', search: 'Search' };
+const TITLES = { next: 'Up Next', upcoming: 'Upcoming', discover: 'Discover', trailers: 'Trailers', shows: 'My Shows', stats: 'Stats', search: 'Search' };
 
 function parse() {
   const [, name, arg] = location.hash.split('/');
@@ -285,7 +285,7 @@ function route() {
   const goingBack = navStack.length > 1 && navStack[navStack.length - 2] === key;
   if (goingBack) navStack.pop(); else if (prevKey !== key) navStack.push(key);
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === current.name));
-  const top = ['next', 'upcoming', 'discover', 'shows', 'stats'].includes(current.name);
+  const top = ['next', 'upcoming', 'discover', 'trailers', 'shows', 'stats'].includes(current.name);
   $('.back').hidden = top;
   $('#search-btn').hidden = current.name === 'search';
   $('#title').textContent = TITLES[current.name] || '';
@@ -303,7 +303,7 @@ function setTitle(text) {
 }
 
 function render() {
-  const r = { next: renderNext, upcoming: renderUpcoming, discover: renderDiscover, shows: renderShows, stats: renderStats, search: renderSearch, show: renderShow, person: renderPerson }[current.name];
+  const r = { next: renderNext, upcoming: renderUpcoming, discover: renderDiscover, trailers: renderTrailers, shows: renderShows, stats: renderStats, search: renderSearch, show: renderShow, person: renderPerson }[current.name];
   r(current.arg);
 }
 
@@ -698,6 +698,84 @@ function forgetCarousels() {
   // new filter = new content, so start the rows from the left
   for (const k of [...sideScroll.keys()]) if (k.startsWith('discover/') && !k.endsWith('/disc-regions') && !k.endsWith('/disc-types')) sideScroll.delete(k);
 }
+
+// ---------- view: Trailers ----------
+// trailers.json is refreshed every few hours by a GitHub Action that reads only
+// official studio YouTube channels (scripts/trailers.mjs).
+const trailers = { data: null, loading: false, error: false, studio: 'all' };
+
+function loadTrailers() {
+  if (trailers.loading) return;
+  trailers.loading = true;
+  fetch(`trailers.json?v=${Math.floor(Date.now() / 600000)}`, { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((d) => { trailers.data = d; trailers.error = false; })
+    .catch(() => { trailers.error = true; })
+    .finally(() => { trailers.loading = false; if (current.name === 'trailers') rerender(); });
+}
+
+// "Dune: Part Three | Official Trailer" -> "Dune: Part Three"
+const trailerName = (t) => t.split(/\s+[|–—]\s+|\s+-\s+(?=official|final|teaser|trailer)|\s+(?=official (?:trailer|teaser))/i)[0].trim();
+
+function renderTrailers() {
+  const d = trailers.data;
+  if (!d || Date.now() - (trailers.at || 0) > 600000) { trailers.at = Date.now(); loadTrailers(); }
+  if (!d) {
+    view.innerHTML = trailers.error
+      ? `<p class="muted center pad">Couldn't load trailers. Check your connection and try again.</p>`
+      : '<div class="spinner"></div>';
+    return;
+  }
+  const studios = [...new Set(d.items.map((x) => x.channel))].sort();
+  if (trailers.studio !== 'all' && !studios.includes(trailers.studio)) trailers.studio = 'all';
+  const list = d.items.filter((x) => trailers.studio === 'all' || x.channel === trailers.studio);
+  const chips = [['all', 'All studios'], ...studios.map((x) => [x, x])].map(([k, l]) =>
+    `<button class="chip ${trailers.studio === k ? 'on' : ''}" data-action="studio" data-v="${esc(k)}">${esc(l)}</button>`).join('');
+  const now = Date.now();
+  const cards = list.map((x) => {
+    const t = Date.parse(x.published);
+    return `<button class="trailer" data-action="play" data-id="${esc(x.id)}">
+      <div class="trailer-img"><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy">
+        <span class="play-ic"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+        ${now - t < 2 * DAY ? '<span class="badge new-t">NEW</span>' : ''}</div>
+      <div class="trailer-title">${esc(x.title)}</div>
+      <div class="dsub">${esc(x.channel)} · ${esc(relDay(t))}</div>
+    </button>`;
+  }).join('');
+  view.innerHTML = `
+    <p class="muted small trailer-note">Only from official studio channels, so no fan-made or AI fakes. Updated every few hours.</p>
+    <div class="chips" data-k="studios">${chips}</div>
+    ${list.length ? `<div class="trailer-grid">${cards}</div>` : `<p class="muted center pad">No trailers yet — check back soon.</p>`}`;
+  restoreSideScroll();
+}
+
+function openPlayer(id) {
+  const x = trailers.data?.items.find((i) => i.id === id);
+  if (!x) return;
+  const el = $('#player');
+  el.innerHTML = `<div class="sheet-bg" data-action="close-player"></div>
+    <div class="player-card" role="dialog" aria-modal="true">
+      <div class="player-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}?autoplay=1&rel=0&playsinline=1"
+        title="${esc(x.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <div class="player-info">
+        <b>${esc(x.title)}</b>
+        <span class="muted small">${esc(x.channel)} · ${esc(fmtDate(Date.parse(x.published), true))}</span>
+        <div class="btn-row">
+          <button class="btn" data-action="trailer-find" data-q="${esc(trailerName(x.title))}">Find in Up Next</button>
+          <a class="btn" href="https://www.youtube.com/watch?v=${esc(id)}" target="_blank" rel="noopener">Open in YouTube</a>
+          <button class="btn ghost" data-action="close-player">Close</button>
+        </div>
+      </div>
+    </div>`;
+  el.hidden = false;
+}
+function closePlayer() {
+  const el = $('#player');
+  el.hidden = true;
+  el.innerHTML = ''; // stops the video
+}
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#player').hidden) closePlayer(); });
+window.addEventListener('hashchange', closePlayer);
 
 // ---------- view: My Shows ----------
 let showsFilter = 'all';
@@ -1214,6 +1292,24 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'remove':
       removeShow(sid);
+      break;
+    case 'studio':
+      trailers.studio = el.dataset.v;
+      rerender();
+      break;
+    case 'play':
+      openPlayer(el.dataset.id);
+      break;
+    case 'close-player':
+      closePlayer();
+      break;
+    case 'trailer-find':
+      closePlayer();
+      searchMode = 'shows';
+      lastQuery = el.dataset.q;
+      lastResults = [];
+      location.hash = '#/search';
+      setTimeout(() => doSearch(lastQuery), 0);
       break;
     case 'row-scroll': {
       const row = el.parentElement.querySelector('[data-k]');
