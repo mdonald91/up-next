@@ -39,26 +39,79 @@ async function gh(path, opts = {}, token = cfg?.token) {
 
 const payload = () => JSON.stringify(syncPayload());
 
-export async function connect(token) {
+// Every Up Next sync gist on the account, oldest first. Older versions of the app
+// could make a second one when two devices connected close together; we always
+// use the oldest and fold any others into it, so every device ends up on the same one.
+async function findGists(token) {
+  const found = [];
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh(`/gists?per_page=100&page=${page}`, {}, token);
+    for (const g of list) if (g.files && g.files[FILE]) found.push(g);
+    if (list.length < 100) break;
+  }
+  return found.sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+async function readGist(id, token) {
+  const g = await gh(`/gists/${id}`, {}, token);
+  const f = g.files?.[FILE];
+  if (!f) return null;
+  let text = f.content;
+  if (f.truncated) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+  try { return JSON.parse(text); } catch (e) { return null; }
+}
+
+// Merge stray sync gists into the main one and mark them as no longer used.
+async function consolidate(token) {
+  const all = await findGists(token);
+  if (!all.length) return null;
+  const main = all[0];
+  for (const extra of all.slice(1)) {
+    const data = await readGist(extra.id, token).catch(() => null);
+    if (data && !data.mergedInto) mergeRemote(data);
+    if (!data || !data.mergedInto) {
+      await gh(`/gists/${extra.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          description: 'Up Next — old sync copy, merged (safe to delete)',
+          files: { [FILE]: { content: JSON.stringify({ app: 'up-next', mergedInto: main.id }) } },
+        }),
+      }, token).catch(() => {});
+    }
+  }
+  return main.id;
+}
+
+export async function connect(token, knownGist) {
   token = token.trim();
   if (!token) throw new Error('Paste your token first');
   const user = await gh('/user', {}, token).catch(() => null);
-  let gist = null;
-  for (let page = 1; page <= 10 && !gist; page++) {
-    const list = await gh(`/gists?per_page=100&page=${page}`, {}, token);
-    gist = list.find((g) => g.files && g.files[FILE]);
-    if (list.length < 100) break;
-  }
+  let gist = await consolidate(token).catch(() => null) || knownGist;
   if (!gist) {
-    gist = await gh('/gists', {
+    const made = await gh('/gists', {
       method: 'POST',
       body: JSON.stringify({ description: 'Up Next — TV tracker sync (private)', public: false, files: { [FILE]: { content: payload() } } }),
     }, token);
+    gist = made.id;
   }
-  cfg = { token, gist: gist.id, user: user?.login || '', last: 0 };
+  cfg = { token, gist, user: user?.login || '', last: 0, checked: Date.now() };
   persist();
   await syncNow();
   if (sync.error) throw new Error(sync.error);
+}
+
+// A link (shown as a QR code) that lets another device join sync without
+// copying the token by hand. It stays after the # so it's never sent to a server.
+export function linkCode() {
+  if (!isConnected()) return null;
+  const raw = JSON.stringify({ t: cfg.token, g: cfg.gist });
+  return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function readLinkCode(code) {
+  try {
+    const d = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/')));
+    return d && d.t ? d : null;
+  } catch (e) { return null; }
 }
 
 export function disconnect() {
@@ -69,12 +122,13 @@ export function disconnect() {
 }
 
 async function pull() {
-  const g = await gh(`/gists/${cfg.gist}`);
-  const f = g.files?.[FILE];
-  if (!f) return null;
-  let text = f.content;
-  if (f.truncated) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
-  try { return JSON.parse(text); } catch (e) { return null; }
+  let data = await readGist(cfg.gist, cfg.token);
+  // This device was on a copy that's since been merged: follow it to the main one.
+  if (data && data.mergedInto) {
+    cfg.gist = data.mergedInto; persist();
+    data = await readGist(cfg.gist, cfg.token);
+  }
+  return data;
 }
 
 async function push(body) {
@@ -91,10 +145,16 @@ export function syncNow() {
   running = (async () => {
     sync.busy = true; status();
     try {
+      // Once a day, check no other device has ended up on a different sync copy.
+      if (Date.now() - (cfg.checked || 0) > 864e5) {
+        const main = await consolidate(cfg.token).catch(() => null);
+        if (main && main !== cfg.gist) cfg.gist = main;
+        cfg.checked = Date.now(); persist();
+      }
       const remote = await pull();
       const changed = remote ? mergeRemote(remote) : false;
       const mine = payload();
-      if (!remote || JSON.stringify({ ...remote, app: 'up-next', v: 2 }) !== mine) await push(mine);
+      if (!remote || remote.mergedInto || JSON.stringify({ ...remote, app: 'up-next', v: 2 }) !== mine) await push(mine);
       cfg.last = Date.now();
       persist();
       sync.error = null;

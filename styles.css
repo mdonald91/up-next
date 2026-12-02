@@ -342,6 +342,14 @@ a.row { color: inherit; }
 .player-info { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
 .player-info .btn-row { flex-wrap: wrap; }
 
+/* ---------- link device ---------- */
+.link-card { max-width: 420px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.link-card p { margin: 0; }
+.qr { background: #fff; border-radius: 12px; padding: 8px; width: min(280px, 100%); margin: 6px auto; }
+.qr svg { display: block; width: 100%; height: auto; }
+.warn { color: #ffb4a8; margin-top: 4px !important; }
+.tip { background: var(--bg3); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+
 /* ---------- sideways row arrows (mouse) ---------- */
 .crow { position: relative; }
 .cnav { display: none; }

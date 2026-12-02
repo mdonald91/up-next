@@ -1,9 +1,9 @@
 // Offline support: the app shell is network-first (so updates arrive right away)
 // with a cached fallback; posters are cached as you browse.
-const SHELL_CACHE = 'upnext-shell-v12';
+const SHELL_CACHE = 'upnext-shell-v13';
 const IMG_CACHE = 'upnext-img-v1';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'js/app.js', 'js/api.js', 'js/store.js', 'js/sync.js',
+  './', 'index.html', 'styles.css', 'js/app.js', 'js/api.js', 'js/store.js', 'js/sync.js', 'js/vendor/qrcode.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

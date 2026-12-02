@@ -3,7 +3,8 @@ import {
   isWatched, setWatched, touch, removeShowData, startRewatch, dropRun, exportData, importData, clearAll,
 } from './store.js';
 import { searchShows, searchPeople, fetchShow, fetchCast, fetchSchedule, fetchPerson } from './api.js';
-import { sync, isConnected, lastSynced, syncUser, connect, disconnect, syncNow, schedule } from './sync.js';
+import { sync, isConnected, lastSynced, syncUser, connect, disconnect, syncNow, schedule, linkCode, readLinkCode } from './sync.js';
+import qrcode from './vendor/qrcode.js';
 
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s);
@@ -277,6 +278,7 @@ const scrollMemory = new Map();
 history.scrollRestoration = 'manual';
 
 function route() {
+  if (location.hash.startsWith('#/link/')) { handleLinkRoute(location.hash.slice(7)); return; }
   const prevKey = navStack[navStack.length - 1];
   if (prevKey) scrollMemory.set(prevKey, window.scrollY);
   current = parse();
@@ -912,6 +914,8 @@ function syncPanel() {
     return `<section class="panel">
       <h3>Sync between devices</h3>
       <p class="muted small">Keep your shows the same on your phone, PC and tablet, and never lose them. Your data is saved to a private GitHub Gist that only you can see.</p>
+      <p class="tip small"><b>Already synced on another device?</b> Open Stats there and tap <b>Link another device</b>, then scan the QR code with this one. No token needed.</p>
+      <p class="muted small">Setting up for the first time:</p>
       <ol class="steps small">
         <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Up%20Next%20sync" target="_blank" rel="noopener">Create a GitHub token</a>. Only <b>gist</b> is ticked. Set Expiration to <b>No expiration</b>, then tap Generate.</li>
         <li>Copy the token and paste it here. Do the same on each device you use.</li>
@@ -924,11 +928,56 @@ function syncPanel() {
   return `<section class="panel">
     <h3>Sync between devices <span class="ok-dot">● On</span></h3>
     <p class="muted small">${syncUser() ? `GitHub: <b>${esc(syncUser())}</b> · ` : ''}${state_}</p>
+    <div class="btn-row"><button class="btn primary" data-action="link-device">Link another device</button></div>
     <div class="btn-row">
       <button class="btn" data-action="sync-now" ${sync.busy ? 'disabled' : ''}>Sync now</button>
       <button class="btn danger-text" data-action="sync-off">Turn off sync</button>
     </div>
   </section>`;
+}
+
+function linkUrl() {
+  const code = linkCode();
+  return code ? `${location.origin}${location.pathname}#/link/${code}` : null;
+}
+
+function showLinkDevice() {
+  const url = linkUrl();
+  if (!url) return;
+  const qr = qrcode(0, 'L');
+  qr.addData(url);
+  qr.make();
+  const el = $('#player');
+  el.innerHTML = `<div class="sheet-bg" data-action="close-player"></div>
+    <div class="player-card link-card" role="dialog" aria-modal="true">
+      <h3>Link another device</h3>
+      <p class="muted small">On your other device, point the camera at this code and open the link. It opens Up Next and turns on sync, using the same shows.</p>
+      <div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true })}</div>
+      <p class="muted small">No camera handy? Copy the link and send it to yourself privately (for example, an email to yourself), then open it on the other device.</p>
+      <div class="btn-row">
+        <button class="btn" data-action="copy-link">Copy link</button>
+        <button class="btn ghost" data-action="close-player">Done</button>
+      </div>
+      <p class="warn small">⚠️ This code works like a password for your sync. Don't post it or share it with anyone.</p>
+    </div>`;
+  el.hidden = false;
+}
+
+// Opening a link from "Link another device"
+function handleLinkRoute(code) {
+  history.replaceState(null, '', location.pathname + '#/stats'); // keep the token out of history
+  const d = readLinkCode(code || '');
+  if (!d) { toast("That link didn't work. Make a new one on your other device."); route(); return; }
+  route();
+  const go = () => {
+    toast('Linking…');
+    connect(d.t, d.g)
+      .then(() => { toast('Synced! Your shows are on this device now'); refreshAll(false); rerender(); })
+      .catch((err) => toast(err.message || "Couldn't link this device"));
+  };
+  if (isConnected()) {
+    sheet('This device already has sync on. Switch it to the linked account? Shows from both are kept.', [{ label: 'Link this device', primary: true, fn: go }]);
+  } else go();
 }
 
 // ---------- view: Search ----------
@@ -1351,6 +1400,14 @@ document.addEventListener('click', async (ev) => {
       connect(input ? input.value : '')
         .then(() => { toast('Sync is on'); refreshAll(false); rerender(); })
         .catch((err) => { toast(err.message || "Couldn't connect"); el.disabled = false; el.textContent = 'Turn on sync'; });
+      break;
+    }
+    case 'link-device':
+      showLinkDevice();
+      break;
+    case 'copy-link': {
+      const url = linkUrl();
+      if (navigator.clipboard && url) navigator.clipboard.writeText(url).then(() => toast('Link copied — keep it private')).catch(() => toast("Couldn't copy"));
       break;
     }
     case 'sync-now':
